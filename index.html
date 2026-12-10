@@ -1,0 +1,1590 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ポイントカードまとめ</title>
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="ポイントカード" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <!-- Tailwind CSS for responsive layout and touch-friendly spacing -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Noto Sans JP for crisp Japanese typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;600;700;800&family=Noto+Sans+JP:wght@500;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Noto Sans JP"', 'Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['ui-monospace', 'SFMono-Regular', 'Menlo', 'Monaco', 'Consolas', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* Base reset and smooth touch behavior for one-handed checkout usage */
+    :root {
+      color-scheme: light dark;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      overflow-x: hidden;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    /* Hide scrollbar on horizontal quick-jump strip while keeping scrollability */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* High-contrast barcode presentation box so scanners read reliably */
+    .barcode-plate {
+      background-color: #ffffff;
+      color: #09090b;
+      border-radius: 1rem;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    }
+
+    /* Subtle tactile card elevation */
+    .wallet-card {
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+    }
+    .wallet-card:active {
+      transform: scale(0.985);
+    }
+
+    /* Modal smooth entrance */
+    @keyframes sheetUp {
+      from {
+        opacity: 0;
+        transform: translateY(18px) scale(0.985);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+    .animate-sheet {
+      animation: sheetUp 0.2s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Simulated high-brightness screen overlay */
+    .brightness-boost-active {
+      filter: brightness(1.18) contrast(1.06);
+    }
+
+    /* Prevent browser scroll while dragging crop box on touch devices */
+    .crop-surface {
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 dark:bg-zinc-950 text-slate-900 dark:text-zinc-50 min-h-screen flex flex-col selection:bg-blue-500 selection:text-white">
+  <!-- Main Application Root Container -->
+  <div id="app" class="w-full max-w-xl mx-auto flex-1 flex flex-col px-3 sm:px-5 pb-24">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-20 pt-3 pb-2.5 bg-slate-50/90 dark:bg-zinc-950/90 backdrop-blur-md border-b border-slate-200/70 dark:border-zinc-800/80">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Minimalist Brand Mark -->
+          <div class="w-9 h-9 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-zinc-900 flex items-center justify-center shrink-0 shadow-sm">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2" y="5" width="20" height="14" rx="3"></rect>
+              <line x1="2" y1="10" x2="22" y2="10"></line>
+              <line x1="7" y1="15" x2="11" y2="15"></line>
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight truncate">ポイントカードまとめ</h1>
+            <p class="text-[11px] text-slate-500 dark:text-zinc-400 truncate">ログイン不要・この端末に自動保存</p>
+          </div>
+        </div>
+
+        <!-- Header Action Buttons -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="btn-toggle-reorder"
+            type="button"
+            class="px-3 py-2 rounded-xl text-xs font-bold border border-slate-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-200 hover:bg-slate-100 dark:hover:bg-zinc-800 transition flex items-center gap-1.5"
+            aria-label="並び替えモード切替"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 6h18"></path>
+              <path d="M7 12h10"></path>
+              <path d="M10 18h4"></path>
+            </svg>
+            <span id="reorder-label">並び替え</span>
+          </button>
+
+          <button
+            id="btn-open-add"
+            type="button"
+            class="px-3.5 py-2 rounded-xl text-xs font-bold bg-blue-600 hover:bg-blue-700 active:bg-blue-800 text-white shadow-sm transition flex items-center gap-1"
+            aria-label="新しいカードを追加"
+          >
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+            <span>追加</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quick One-Handed Brand Chips Strip -->
+      <div id="quick-chips" class="mt-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" aria-label="クイック選択">
+        <!-- Populated dynamically via JS -->
+      </div>
+    </header>
+
+    <!-- Reorder Mode Banner (hidden unless active) -->
+    <div id="reorder-banner" class="hidden mt-3 p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 text-xs flex items-center justify-between gap-2">
+      <div class="font-bold">並び替えモード：上下ボタンでよく使うカードを上に移動できます</div>
+      <button id="btn-done-reorder" type="button" class="px-3 py-1.5 rounded-lg bg-amber-600 text-white font-bold shrink-0">完了</button>
+    </div>
+
+    <!-- Card List Container (Immediate Barcode Visibility on Load) -->
+    <main id="card-list" class="mt-3 flex flex-col gap-3" aria-label="登録済みポイントカード一覧">
+      <!-- Populated dynamically via JS -->
+    </main>
+
+    <!-- Empty State Fallback -->
+    <div id="empty-state" class="hidden my-12 text-center p-6 rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800">
+      <p class="text-base font-bold mb-1">ポイントカードが登録されていません</p>
+      <p class="text-xs text-slate-500 dark:text-zinc-400 mb-4">右上の「追加」ボタンから、よく使うお店のポイントカードを登録しましょう。</p>
+      <div class="flex items-center justify-center gap-2">
+        <button id="btn-empty-add" type="button" class="px-4 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold">カードを追加</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Expanded Checkout Card Modal -->
+  <div
+    id="expand-modal"
+    class="fixed inset-0 z-40 hidden bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="modal-card-name"
+  >
+    <div id="expand-modal-sheet" class="animate-sheet w-full max-w-md rounded-3xl bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 shadow-2xl overflow-hidden border border-white/15">
+      <!-- Brand Colored Top Banner -->
+      <div id="modal-brand-header" class="p-4 sm:p-5 text-white flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div id="modal-brand-badge" class="w-11 h-11 rounded-2xl bg-white/20 backdrop-blur-xs flex items-center justify-center text-sm font-extrabold shrink-0">
+            <!-- Short brand initial -->
+          </div>
+          <div class="min-w-0">
+            <div class="text-[11px] font-semibold uppercase tracking-wider opacity-85">レジ提示用カード（スワイプで切替）</div>
+            <h2 id="modal-card-name" class="text-xl font-extrabold tracking-tight truncate"></h2>
+          </div>
+        </div>
+        <button
+          id="btn-close-modal"
+          type="button"
+          class="w-10 h-10 rounded-full bg-black/25 hover:bg-black/40 active:bg-black/50 text-white flex items-center justify-center shrink-0 transition"
+          aria-label="閉じる"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Large High-Contrast Barcode Presentation Area -->
+      <div class="p-4 sm:p-5">
+        <div id="modal-barcode-plate" class="barcode-plate p-4 sm:p-5 flex flex-col items-center justify-center">
+          <canvas id="modal-barcode-canvas" class="w-full h-28 sm:h-32 block"></canvas>
+          <div class="mt-2.5 flex items-center justify-center gap-2 w-full">
+            <span id="modal-card-number" class="font-mono text-base sm:text-lg font-bold tracking-[0.18em] text-zinc-900 select-all"></span>
+          </div>
+        </div>
+
+        <!-- Optional Cropped Screenshot Reference View for Scanners -->
+        <div id="modal-crop-preview-box" class="hidden mt-3 p-2.5 rounded-2xl bg-slate-100 dark:bg-zinc-800/80 border border-slate-200 dark:border-zinc-700">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-bold text-slate-600 dark:text-zinc-300">切り抜きスクショ元画像</span>
+            <button id="btn-toggle-crop-view" type="button" class="text-[11px] font-bold text-blue-600 dark:text-blue-400">表示切替</button>
+          </div>
+          <img id="modal-crop-image" alt="切り抜いたバーコード画像" class="w-full max-h-24 object-contain rounded-xl bg-white p-1.5" />
+        </div>
+
+        <!-- Checkout Scan Guidance -->
+        <p class="mt-2.5 text-[11px] text-center text-slate-500 dark:text-zinc-400">
+          読み取りにくい場合は「画面輝度アップ」を押すか、iPhoneのコントロールセンターから画面の明るさを上げてかざしてください。
+        </p>
+
+        <!-- Quick Action Controls: Brightness Boost, Copy Number -->
+        <div class="mt-3 grid grid-cols-2 gap-2.5">
+          <button
+            id="btn-brightness-boost"
+            type="button"
+            class="py-3 px-3 rounded-2xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition"
+          >
+            <svg class="w-4 h-4 text-amber-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2"></path>
+              <path d="M12 20v2"></path>
+              <path d="m4.93 4.93 1.41 1.41"></path>
+              <path d="m17.66 17.66 1.41 1.41"></path>
+              <path d="M2 12h2"></path>
+              <path d="M20 12h2"></path>
+              <path d="m6.34 17.66-1.41 1.41"></path>
+              <path d="m19.07 4.93-1.41 1.41"></path>
+            </svg>
+            <span id="brightness-label">画面輝度アップ</span>
+          </button>
+
+          <button
+            id="btn-copy-number"
+            type="button"
+            class="py-3 px-3 rounded-2xl border border-slate-200 dark:border-zinc-700 bg-slate-50 dark:bg-zinc-800/90 hover:bg-slate-100 dark:hover:bg-zinc-800 text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition"
+          >
+            <svg class="w-4 h-4 text-blue-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span id="copy-label">番号をコピー</span>
+          </button>
+        </div>
+
+        <!-- Switch Between Cards Directly Inside Modal for Fast Multi-Card Checkout -->
+        <div class="mt-3.5 pt-3.5 border-t border-slate-200 dark:border-zinc-800 flex items-center justify-between gap-2">
+          <button
+            id="btn-prev-card"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-bold flex items-center gap-1 transition"
+          >
+            <span>← 前のカード</span>
+          </button>
+
+          <button
+            id="btn-edit-from-modal"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-zinc-300 hover:bg-slate-100 dark:hover:bg-zinc-800 transition"
+          >
+            番号・色を変更
+          </button>
+
+          <button
+            id="btn-next-card"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-xs font-bold flex items-center gap-1 transition"
+          >
+            <span>次のカード →</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add / Edit Card Modal (with Screenshot Crop & Manual Number Fallback) -->
+  <div
+    id="form-modal"
+    class="fixed inset-0 z-50 hidden bg-slate-950/75 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 overflow-y-auto"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="form-modal-title"
+  >
+    <div class="animate-sheet w-full max-w-md rounded-t-3xl sm:rounded-3xl bg-white dark:bg-zinc-900 text-slate-900 dark:text-zinc-50 p-5 shadow-2xl border border-slate-200 dark:border-zinc-800 my-auto max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-4">
+        <h2 id="form-modal-title" class="text-lg font-extrabold">新しいカードを追加</h2>
+        <button
+          id="btn-close-form"
+          type="button"
+          class="w-9 h-9 rounded-full bg-slate-100 dark:bg-zinc-800 text-slate-600 dark:text-zinc-300 flex items-center justify-center"
+          aria-label="閉じる"
+        >
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="card-form" class="space-y-4">
+        <input type="hidden" id="edit-card-id" />
+
+        <!-- Preset Quick Fill Chips for Convenience -->
+        <div id="preset-suggestions">
+          <label class="block text-xs font-bold text-slate-500 dark:text-zinc-400 mb-1.5">よく使われる店舗プリセット（タップで入力）</label>
+          <div class="flex flex-wrap gap-1.5" id="preset-buttons">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- Screenshot Upload & Rectangle Cropping Section -->
+        <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-xs font-bold text-slate-700 dark:text-zinc-200">スクショからバーコードを切り抜く</span>
+            <label
+              for="input-screenshot"
+              class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold cursor-pointer hover:opacity-90 transition"
+            >
+              スクショを選択
+            </label>
+            <input id="input-screenshot" type="file" accept="image/*" class="hidden" />
+          </div>
+
+          <p class="text-[11px] text-slate-500 dark:text-zinc-400 leading-relaxed">
+            スクリーンショットを選び、枠をドラッグしてバーコード部分を囲んでください。読み取りに頼らず下の番号欄に手入力してもすぐ登録できます。
+          </p>
+
+          <!-- Interactive Crop Canvas Container -->
+          <div id="crop-workspace" class="hidden space-y-2">
+            <div class="relative w-full rounded-xl overflow-hidden bg-zinc-950 border border-zinc-700">
+              <canvas id="crop-canvas" class="crop-surface w-full block"></canvas>
+            </div>
+            <div class="flex items-center justify-between gap-2">
+              <button
+                id="btn-apply-crop"
+                type="button"
+                class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition"
+              >
+                選択範囲を切り抜く
+              </button>
+              <button
+                id="btn-clear-crop"
+                type="button"
+                class="px-3 py-2 rounded-xl bg-slate-200 dark:bg-zinc-700 text-slate-700 dark:text-zinc-200 text-xs font-bold transition"
+              >
+                スクショを解除
+              </button>
+            </div>
+          </div>
+
+          <!-- Cropped Preview Result + Manual Fallback Hint -->
+          <div id="cropped-result-box" class="hidden p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">切り抜き完了（画像を見て番号を入力・確認してください）</span>
+            </div>
+            <img id="cropped-preview-img" alt="切り抜かれたバーコード" class="w-full max-h-24 object-contain rounded-lg bg-white p-1" />
+            <p id="crop-decode-status" class="text-[11px] text-slate-500 dark:text-zinc-400"></p>
+          </div>
+        </div>
+
+        <div>
+          <label for="input-name" class="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">企業名・カード名 <span class="text-red-500">*</span></label>
+          <input
+            id="input-name"
+            type="text"
+            required
+            maxlength="30"
+            placeholder="例：無印良品、ニトリ、カインズ、ユニクロ、スギ薬局、楽天ポイント"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+        </div>
+
+        <div>
+          <label for="input-number" class="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1">会員番号・バーコード番号（手入力対応） <span class="text-red-500">*</span></label>
+          <input
+            id="input-number"
+            type="text"
+            inputmode="numeric"
+            required
+            maxlength="32"
+            placeholder="例：2980123456789（切り抜き画像を見ながら手入力も可能）"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-zinc-700 bg-white dark:bg-zinc-800 font-mono text-sm font-bold tracking-wider focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <p class="mt-1 text-[11px] text-slate-500 dark:text-zinc-400">数字・英字・ハイフンの番号を入力するとバーコードを自動生成します。</p>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-700 dark:text-zinc-300 mb-1.5">ブランドカラー</label>
+          <div id="color-swatches" class="grid grid-cols-6 gap-2">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <p id="form-error" class="hidden text-xs font-bold text-red-600 dark:text-red-400"></p>
+
+        <div class="pt-2 flex items-center justify-between gap-2">
+          <button
+            id="btn-delete-card"
+            type="button"
+            class="hidden px-3.5 py-2.5 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 text-xs font-bold hover:bg-red-50 dark:hover:bg-red-950/40 transition"
+          >
+            削除
+          </button>
+
+          <div class="flex items-center gap-2 ml-auto">
+            <button
+              id="btn-cancel-form"
+              type="button"
+              class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-slate-700 dark:text-zinc-200 text-xs font-bold"
+            >
+              キャンセル
+            </button>
+            <button
+              type="submit"
+              class="px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition"
+            >
+              保存する
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Message Box (No alert/confirm used) -->
+  <div
+    id="toast"
+    class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] pointer-events-none opacity-0 translate-y-2 transition-all duration-200 px-4 py-2.5 rounded-full bg-zinc-900 dark:bg-white text-white dark:text-zinc-900 text-xs font-bold shadow-lg flex items-center gap-2"
+    role="status"
+    aria-live="polite"
+  >
+    <span id="toast-message"></span>
+  </div>
+
+  <script>
+    /**
+     * ポイントカードまとめアプリ
+     * - ログイン不要、localStorageに自動保存
+     * - 初期登録：無印良品、ニトリ、カインズ、ユニクロ、スギ薬局、楽天ポイント（サンプル番号・編集可能）
+     * - スクリーンショット読込・矩形トリミング・手入力フォールバック対応
+     * - 一覧画面からバーコードが即座に見え、タップで拡大表示・輝度アップ・番号コピー・前後切替が可能
+     */
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'minimal_point_cards_v1';
+
+      // Brand color palette choices
+      const BRAND_COLORS = [
+        { name: '無印レッド', hex: '#7F0019' },
+        { name: 'ニトリグリーン', hex: '#009B4C' },
+        { name: 'カインズネイビー', hex: '#003893' },
+        { name: 'ユニクロクリムゾン', hex: '#E60012' },
+        { name: 'スギブルー', hex: '#0068B7' },
+        { name: '楽天エンジ', hex: '#BF0000' },
+        { name: 'ロイヤルブルー', hex: '#2563EB' },
+        { name: 'エメラルド', hex: '#059669' },
+        { name: 'アンバー', hex: '#D97706' },
+        { name: 'バイオレット', hex: '#7C3AED' },
+        { name: 'チャコール', hex: '#27272A' },
+        { name: 'ピンク', hex: '#DB2777' }
+      ];
+
+      // Start with an empty wallet; users add their own cards.
+      const DEFAULT_CARDS = [];
+
+      // Extra sample presets for adding new cards quickly
+      const EXTRA_PRESETS = [
+        { name: 'マツモトキヨシ', color: '#EAB308', number: '' },
+        { name: 'イオンWAON', color: '#8B5CF6', number: '' },
+        { name: 'ドン・キホーテ', color: '#1E293B', number: '' },
+        { name: 'ビックカメラ', color: '#DC2626', number: '' }
+      ];
+
+      // Application state
+      let state = {
+        cards: [],
+        reorderMode: false,
+        activeModalCardId: null,
+        selectedColor: BRAND_COLORS[6].hex,
+        brightnessBoosted: false,
+        croppedDataUrl: '',
+        cropImage: null,
+        cropDisplayWidth: 300,
+        cropDisplayHeight: 200,
+        cropRect: { x: 24, y: 40, w: 252, h: 90 },
+        dragMode: null,
+        dragStart: { x: 0, y: 0 },
+        dragInitialRect: null
+      };
+
+      // DOM element references
+      const els = {
+        cardList: document.getElementById('card-list'),
+        quickChips: document.getElementById('quick-chips'),
+        emptyState: document.getElementById('empty-state'),
+        reorderBanner: document.getElementById('reorder-banner'),
+        btnToggleReorder: document.getElementById('btn-toggle-reorder'),
+        reorderLabel: document.getElementById('reorder-label'),
+        btnDoneReorder: document.getElementById('btn-done-reorder'),
+        btnOpenAdd: document.getElementById('btn-open-add'),
+        btnEmptyAdd: document.getElementById('btn-empty-add'),
+        btnRestoreDefaults: document.getElementById('btn-restore-defaults'),
+
+        // Expand modal
+        expandModal: document.getElementById('expand-modal'),
+        expandModalSheet: document.getElementById('expand-modal-sheet'),
+        modalBrandHeader: document.getElementById('modal-brand-header'),
+        modalBrandBadge: document.getElementById('modal-brand-badge'),
+        modalCardName: document.getElementById('modal-card-name'),
+        modalCardNumber: document.getElementById('modal-card-number'),
+        modalBarcodeCanvas: document.getElementById('modal-barcode-canvas'),
+        modalCropPreviewBox: document.getElementById('modal-crop-preview-box'),
+        modalCropImage: document.getElementById('modal-crop-image'),
+        btnToggleCropView: document.getElementById('btn-toggle-crop-view'),
+        btnCloseModal: document.getElementById('btn-close-modal'),
+        btnBrightnessBoost: document.getElementById('btn-brightness-boost'),
+        brightnessLabel: document.getElementById('brightness-label'),
+        btnCopyNumber: document.getElementById('btn-copy-number'),
+        copyLabel: document.getElementById('copy-label'),
+        btnPrevCard: document.getElementById('btn-prev-card'),
+        btnNextCard: document.getElementById('btn-next-card'),
+        btnEditFromModal: document.getElementById('btn-edit-from-modal'),
+
+        // Form modal & Screenshot cropper
+        formModal: document.getElementById('form-modal'),
+        formModalTitle: document.getElementById('form-modal-title'),
+        btnCloseForm: document.getElementById('btn-close-form'),
+        btnCancelForm: document.getElementById('btn-cancel-form'),
+        cardForm: document.getElementById('card-form'),
+        editCardId: document.getElementById('edit-card-id'),
+        inputScreenshot: document.getElementById('input-screenshot'),
+        cropWorkspace: document.getElementById('crop-workspace'),
+        cropCanvas: document.getElementById('crop-canvas'),
+        btnApplyCrop: document.getElementById('btn-apply-crop'),
+        btnClearCrop: document.getElementById('btn-clear-crop'),
+        croppedResultBox: document.getElementById('cropped-result-box'),
+        croppedPreviewImg: document.getElementById('cropped-preview-img'),
+        cropDecodeStatus: document.getElementById('crop-decode-status'),
+        inputName: document.getElementById('input-name'),
+        inputNumber: document.getElementById('input-number'),
+        colorSwatches: document.getElementById('color-swatches'),
+        presetSuggestions: document.getElementById('preset-suggestions'),
+        presetButtons: document.getElementById('preset-buttons'),
+        formError: document.getElementById('form-error'),
+        btnDeleteCard: document.getElementById('btn-delete-card'),
+
+        // Toast
+        toast: document.getElementById('toast'),
+        toastMessage: document.getElementById('toast-message')
+      };
+
+      let toastTimer = null;
+
+      /**
+       * Show brief non-blocking toast message
+       * @param {string} msg
+       */
+      function showToast(msg) {
+        if (!msg) return;
+        els.toastMessage.textContent = msg;
+        els.toast.classList.remove('opacity-0', 'translate-y-2');
+        els.toast.classList.add('opacity-100', 'translate-y-0');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('opacity-100', 'translate-y-0');
+          els.toast.classList.add('opacity-0', 'translate-y-2');
+        }, 1800);
+      }
+
+      /**
+       * Generate concise badge text from card name
+       * @param {string} name
+       */
+      function getShortLabel(name) {
+        const clean = (name || '').trim();
+        if (!clean) return 'CARD';
+        if (/^[A-Za-z0-9]{1,5}$/.test(clean)) return clean.toUpperCase();
+        return clean.slice(0, 2);
+      }
+
+      /**
+       * Load cards safely from localStorage; initialize with DEFAULT_CARDS on first visit
+       */
+      function loadCards() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            state.cards = DEFAULT_CARDS.map((c) => ({ ...c }));
+            saveCards();
+            return;
+          }
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            state.cards = parsed
+              .filter((item) => item && typeof item.name === 'string' && typeof item.number === 'string')
+              .map((item, idx) => ({
+                id: item.id || `card-${Date.now()}-${idx}`,
+                name: item.name.trim(),
+                number: item.number.trim(),
+                color: /^#[0-9A-Fa-f]{6}$/.test(item.color) ? item.color : '#2563EB',
+                shortLabel: item.shortLabel || getShortLabel(item.name),
+                croppedImage: typeof item.croppedImage === 'string' ? item.croppedImage : ''
+              }));
+          } else {
+            state.cards = [];
+          }
+        } catch (err) {
+          console.error('Failed to load point cards from localStorage:', err);
+          state.cards = DEFAULT_CARDS.map((c) => ({ ...c }));
+        }
+      }
+
+      /**
+       * Persist current card list to localStorage
+       */
+      function saveCards() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.cards));
+        } catch (err) {
+          console.error('Failed to save point cards to localStorage:', err);
+          showToast('保存容量の上限に達しました（切り抜き画像を減らすと保存できます）');
+        }
+      }
+
+      /**
+       * Display the user's original barcode screenshot crop, never a fabricated barcode.
+       * Retail barcode symbologies differ; a decorative pattern is not scanner-compatible.
+       */
+      function drawBarcodeToCanvas(canvas, codeValue, heightPx, imageDataUrl = '') {
+        if (!canvas) return;
+        const rect = canvas.getBoundingClientRect();
+        const cssWidth = Math.max(180, Math.floor(rect.width || canvas.parentElement?.clientWidth || 300));
+        const cssHeight = heightPx || Math.max(44, Math.floor(rect.height || 56));
+        const dpr = Math.min(window.devicePixelRatio || 1, 3);
+        canvas.width = Math.floor(cssWidth * dpr);
+        canvas.height = Math.floor(cssHeight * dpr);
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.save(); ctx.scale(dpr, dpr);
+        ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssWidth, cssHeight);
+        if (imageDataUrl) {
+          const img = new Image();
+          img.onload = () => {
+            ctx.clearRect(0, 0, cssWidth, cssHeight);
+            ctx.fillStyle = '#FFFFFF'; ctx.fillRect(0, 0, cssWidth, cssHeight);
+            const scale = Math.min(cssWidth / img.width, cssHeight / img.height);
+            const w = img.width * scale, h = img.height * scale;
+            ctx.drawImage(img, (cssWidth - w) / 2, (cssHeight - h) / 2, w, h);
+          };
+          img.src = imageDataUrl;
+        } else {
+          ctx.fillStyle = '#27272A'; ctx.textAlign = 'center';
+          ctx.font = 'bold 12px sans-serif';
+          ctx.fillText('元のバーコード画像を登録してください', cssWidth / 2, cssHeight / 2 - 4);
+          ctx.font = '11px sans-serif'; ctx.fillStyle = '#71717A';
+          ctx.fillText('番号だけでは実際のバーコードを再現できません', cssWidth / 2, cssHeight / 2 + 15);
+        }
+        ctx.restore();
+      }
+
+      /**
+       * Render quick brand chips at top for 1-tap instant checkout or scroll
+       */
+      function renderQuickChips() {
+        els.quickChips.innerHTML = '';
+        state.cards.forEach((card) => {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'shrink-0 px-3 py-1.5 rounded-full text-xs font-bold text-white flex items-center gap-1.5 shadow-xs active:scale-95 transition';
+          chip.style.backgroundColor = card.color;
+          chip.textContent = card.name;
+          chip.addEventListener('click', () => {
+            if (state.reorderMode) {
+              scrollToCard(card.id);
+            } else {
+              openExpandModal(card.id);
+            }
+          });
+          els.quickChips.appendChild(chip);
+        });
+      }
+
+      /**
+       * Smoothly scroll to a specific card in the list
+       * @param {string} cardId
+       */
+      function scrollToCard(cardId) {
+        const target = document.getElementById(`row-${cardId}`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+      }
+
+      /**
+       * Render full card list with immediate barcode visibility
+       */
+      function renderCardList() {
+        renderQuickChips();
+
+        if (state.reorderMode) {
+          els.reorderBanner.classList.remove('hidden');
+          els.reorderLabel.textContent = '完了';
+          els.btnToggleReorder.classList.add('bg-amber-100', 'dark:bg-amber-900/40', 'border-amber-300');
+        } else {
+          els.reorderBanner.classList.add('hidden');
+          els.reorderLabel.textContent = '並び替え';
+          els.btnToggleReorder.classList.remove('bg-amber-100', 'dark:bg-amber-900/40', 'border-amber-300');
+        }
+
+        if (!state.cards.length) {
+          els.cardList.innerHTML = '';
+          els.emptyState.classList.remove('hidden');
+          return;
+        }
+
+        els.emptyState.classList.add('hidden');
+        els.cardList.innerHTML = '';
+
+        state.cards.forEach((card, index) => {
+          const article = document.createElement('article');
+          article.id = `row-${card.id}`;
+          article.className = 'wallet-card rounded-2xl overflow-hidden bg-white dark:bg-zinc-900 border border-slate-200/90 dark:border-zinc-800 shadow-xs';
+
+          // Top Brand Strip + Card Title + Quick Edit/Reorder controls
+          const topBar = document.createElement('div');
+          topBar.className = 'px-3.5 py-2.5 text-white flex items-center justify-between gap-2';
+          topBar.style.backgroundColor = card.color;
+
+          const titleGroup = document.createElement('button');
+          titleGroup.type = 'button';
+          titleGroup.className = 'flex items-center gap-2.5 min-w-0 flex-1 text-left';
+          titleGroup.setAttribute('aria-label', `${card.name}を拡大表示`);
+
+          const badge = document.createElement('span');
+          badge.className = 'px-2 py-0.5 rounded-md bg-white/20 text-[11px] font-extrabold tracking-wide shrink-0';
+          badge.textContent = card.shortLabel || getShortLabel(card.name);
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'text-base sm:text-lg font-extrabold tracking-tight truncate';
+          nameEl.textContent = card.name;
+
+          titleGroup.appendChild(badge);
+          titleGroup.appendChild(nameEl);
+          titleGroup.addEventListener('click', () => {
+            if (!state.reorderMode) openExpandModal(card.id);
+          });
+
+          topBar.appendChild(titleGroup);
+
+          // Right-side action controls (Reorder up/down or Edit/Expand buttons)
+          const controlsGroup = document.createElement('div');
+          controlsGroup.className = 'flex items-center gap-1 shrink-0';
+
+          if (state.reorderMode) {
+            const btnUp = document.createElement('button');
+            btnUp.type = 'button';
+            btnUp.disabled = index === 0;
+            btnUp.className = 'w-8 h-8 rounded-lg bg-black/25 disabled:opacity-30 hover:bg-black/40 text-white flex items-center justify-center text-sm font-bold';
+            btnUp.setAttribute('aria-label', `${card.name}を上に移動`);
+            btnUp.textContent = '↑';
+            btnUp.addEventListener('click', (e) => {
+              e.stopPropagation();
+              moveCard(index, index - 1);
+            });
+
+            const btnDown = document.createElement('button');
+            btnDown.type = 'button';
+            btnDown.disabled = index === state.cards.length - 1;
+            btnDown.className = 'w-8 h-8 rounded-lg bg-black/25 disabled:opacity-30 hover:bg-black/40 text-white flex items-center justify-center text-sm font-bold';
+            btnDown.setAttribute('aria-label', `${card.name}を下に移動`);
+            btnDown.textContent = '↓';
+            btnDown.addEventListener('click', (e) => {
+              e.stopPropagation();
+              moveCard(index, index + 1);
+            });
+
+            controlsGroup.appendChild(btnUp);
+            controlsGroup.appendChild(btnDown);
+          } else {
+            const btnEdit = document.createElement('button');
+            btnEdit.type = 'button';
+            btnEdit.className = 'px-2.5 py-1 rounded-lg bg-black/20 hover:bg-black/35 text-[11px] font-bold text-white transition';
+            btnEdit.textContent = '編集';
+            btnEdit.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openEditForm(card.id);
+            });
+
+            const btnExpandHint = document.createElement('button');
+            btnExpandHint.type = 'button';
+            btnExpandHint.className = 'px-2.5 py-1 rounded-lg bg-white/20 hover:bg-white/30 text-[11px] font-bold text-white transition';
+            btnExpandHint.textContent = '拡大';
+            btnExpandHint.addEventListener('click', (e) => {
+              e.stopPropagation();
+              openExpandModal(card.id);
+            });
+
+            controlsGroup.appendChild(btnEdit);
+            controlsGroup.appendChild(btnExpandHint);
+          }
+
+          topBar.appendChild(controlsGroup);
+          article.appendChild(topBar);
+
+          // Barcode Preview Body (Tappable anywhere to expand for checkout)
+          const barcodeBody = document.createElement('button');
+          barcodeBody.type = 'button';
+          barcodeBody.className = 'w-full p-3 bg-white flex flex-col items-center justify-center text-center cursor-pointer active:bg-slate-50 transition';
+          barcodeBody.setAttribute('aria-label', `${card.name}のバーコードを拡大表示`);
+
+          const canvas = document.createElement('canvas');
+          canvas.className = 'w-full h-14 sm:h-16 block pointer-events-none';
+          canvas.dataset.barcodeValue = card.number;
+          canvas.dataset.barcodeImage = card.croppedImage || ''; 
+
+          const numberText = document.createElement('div');
+          numberText.className = 'mt-1 font-mono text-xs sm:text-sm font-bold tracking-[0.16em] text-zinc-800';
+          numberText.textContent = card.number;
+
+          barcodeBody.appendChild(canvas);
+          barcodeBody.appendChild(numberText);
+          barcodeBody.addEventListener('click', () => {
+            if (!state.reorderMode) openExpandModal(card.id);
+          });
+
+          article.appendChild(barcodeBody);
+          els.cardList.appendChild(article);
+
+          requestAnimationFrame(() => {
+            drawBarcodeToCanvas(canvas, card.number, window.innerWidth >= 640 ? 64 : 56, card.croppedImage);
+          });
+        });
+      }
+
+      /**
+       * Move card from one index to another and save
+       * @param {number} fromIdx
+       * @param {number} toIdx
+       */
+      function moveCard(fromIdx, toIdx) {
+        if (toIdx < 0 || toIdx >= state.cards.length) return;
+        const [moved] = state.cards.splice(fromIdx, 1);
+        state.cards.splice(toIdx, 0, moved);
+        saveCards();
+        renderCardList();
+      }
+
+      /**
+       * Open expanded checkout modal for a given card ID
+       * @param {string} cardId
+       */
+      function openExpandModal(cardId) {
+        const card = state.cards.find((c) => c.id === cardId);
+        if (!card) return;
+
+        state.activeModalCardId = card.id;
+        els.modalBrandHeader.style.backgroundColor = card.color;
+        els.modalBrandBadge.textContent = card.shortLabel || getShortLabel(card.name);
+        els.modalCardName.textContent = card.name;
+        els.modalCardNumber.textContent = card.number;
+
+        if (card.croppedImage) {
+          els.modalCropPreviewBox.classList.remove('hidden');
+          els.modalCropImage.src = card.croppedImage;
+          els.modalCropImage.classList.remove('hidden');
+        } else {
+          els.modalCropPreviewBox.classList.add('hidden');
+          els.modalCropImage.src = '';
+        }
+
+        els.copyLabel.textContent = '番号をコピー';
+
+        els.expandModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+
+        requestAnimationFrame(() => {
+          drawBarcodeToCanvas(els.modalBarcodeCanvas, card.number, window.innerWidth >= 640 ? 128 : 112, card.croppedImage);
+        });
+      }
+
+      /**
+       * Close expanded checkout modal
+       */
+      function closeExpandModal() {
+        state.activeModalCardId = null;
+        els.expandModal.classList.add('hidden');
+        if (els.formModal.classList.contains('hidden')) {
+          document.body.style.overflow = '';
+        }
+      }
+
+      /**
+       * Navigate to previous or next card inside expanded modal
+       * @param {number} delta (-1 or +1)
+       */
+      function stepExpandedCard(delta) {
+        if (!state.cards.length || !state.activeModalCardId) return;
+        const currentIndex = state.cards.findIndex((c) => c.id === state.activeModalCardId);
+        if (currentIndex === -1) return;
+        const nextIndex = (currentIndex + delta + state.cards.length) % state.cards.length;
+        openExpandModal(state.cards[nextIndex].id);
+      }
+
+      /**
+       * Toggle simulated high-brightness screen mode for checkout scanners
+       */
+      function toggleBrightnessBoost() {
+        state.brightnessBoosted = !state.brightnessBoosted;
+        if (state.brightnessBoosted) {
+          document.body.classList.add('brightness-boost-active');
+          els.brightnessLabel.textContent = '輝度アップ中 (ON)';
+          els.btnBrightnessBoost.classList.add('ring-2', 'ring-amber-400');
+          showToast('画面を明るくしました');
+        } else {
+          document.body.classList.remove('brightness-boost-active');
+          els.brightnessLabel.textContent = '画面輝度アップ';
+          els.btnBrightnessBoost.classList.remove('ring-2', 'ring-amber-400');
+          showToast('通常の明るさに戻しました');
+        }
+      }
+
+      /**
+       * Copy card number using execCommand fallback (iframe compatible) + Clipboard API
+       */
+      function copyActiveCardNumber() {
+        const card = state.cards.find((c) => c.id === state.activeModalCardId);
+        if (!card) return;
+
+        const textToCopy = card.number;
+        let copied = false;
+
+        try {
+          const tempInput = document.createElement('textarea');
+          tempInput.value = textToCopy;
+          tempInput.setAttribute('readonly', '');
+          tempInput.style.position = 'fixed';
+          tempInput.style.opacity = '0';
+          document.body.appendChild(tempInput);
+          tempInput.select();
+          tempInput.setSelectionRange(0, textToCopy.length);
+          copied = document.execCommand('copy');
+          document.body.removeChild(tempInput);
+        } catch (err) {
+          copied = false;
+        }
+
+        if (copied) {
+          els.copyLabel.textContent = 'コピー済み';
+          showToast(`番号「${textToCopy}」をコピーしました`);
+          setTimeout(() => {
+            if (state.activeModalCardId) els.copyLabel.textContent = '番号をコピー';
+          }, 1600);
+        } else if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard.writeText(textToCopy).then(
+            () => {
+              els.copyLabel.textContent = 'コピー済み';
+              showToast('番号をコピーしました');
+            },
+            () => {
+              showToast('番号をタップして手動で選択してください');
+            }
+          );
+        } else {
+          showToast('番号をタップして手動で選択してください');
+        }
+      }
+
+      /**
+       * Reset screenshot cropping UI inside the add/edit form
+       */
+      function resetCropperState() {
+        state.cropImage = null;
+        state.croppedDataUrl = '';
+        state.dragMode = null;
+        els.inputScreenshot.value = '';
+        els.cropWorkspace.classList.add('hidden');
+        els.croppedResultBox.classList.add('hidden');
+        els.croppedPreviewImg.src = '';
+        els.cropDecodeStatus.textContent = '';
+      }
+
+      /**
+       * Draw uploaded screenshot and interactive rectangle selection onto crop canvas
+       */
+      function renderCropCanvas() {
+        const img = state.cropImage;
+        if (!img || !els.cropCanvas) return;
+
+        const containerWidth = Math.max(240, els.cropCanvas.parentElement?.clientWidth || 320);
+        const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+        const displayWidth = containerWidth;
+        const displayHeight = Math.max(140, Math.min(340, Math.round(displayWidth * aspect)));
+
+        state.cropDisplayWidth = displayWidth;
+        state.cropDisplayHeight = displayHeight;
+
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        els.cropCanvas.style.width = `${displayWidth}px`;
+        els.cropCanvas.style.height = `${displayHeight}px`;
+        els.cropCanvas.width = Math.round(displayWidth * dpr);
+        els.cropCanvas.height = Math.round(displayHeight * dpr);
+
+        const ctx = els.cropCanvas.getContext('2d');
+        if (!ctx) return;
+
+        // Clamp crop rectangle inside display bounds
+        const minSize = 28;
+        let { x, y, w, h } = state.cropRect;
+        w = Math.max(minSize, Math.min(w, displayWidth));
+        h = Math.max(minSize, Math.min(h, displayHeight));
+        x = Math.max(0, Math.min(x, displayWidth - w));
+        y = Math.max(0, Math.min(y, displayHeight - h));
+        state.cropRect = { x, y, w, h };
+
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        // Base screenshot image
+        ctx.drawImage(img, 0, 0, displayWidth, displayHeight);
+
+        // Darkened mask outside selection
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.58)';
+        ctx.fillRect(0, 0, displayWidth, y);
+        ctx.fillRect(0, y + h, displayWidth, displayHeight - (y + h));
+        ctx.fillRect(0, y, x, h);
+        ctx.fillRect(x + w, y, displayWidth - (x + w), h);
+
+        // Crop selection border
+        ctx.strokeStyle = '#38BDF8';
+        ctx.lineWidth = 2.5;
+        ctx.strokeRect(x, y, w, h);
+
+        // Bottom-right resize handle indicator
+        const handleSize = 18;
+        ctx.fillStyle = '#38BDF8';
+        ctx.fillRect(x + w - handleSize, y + h - handleSize, handleSize, handleSize);
+        ctx.strokeStyle = '#0F172A';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x + w - handleSize, y + h - handleSize, handleSize, handleSize);
+
+        ctx.restore();
+      }
+
+      /**
+       * Get pointer position relative to crop canvas in CSS pixels
+       * @param {MouseEvent|TouchEvent} e
+       */
+      function getCropPointerPos(e) {
+        const rect = els.cropCanvas.getBoundingClientRect();
+        let clientX = 0;
+        let clientY = 0;
+        if (e.touches && e.touches.length > 0) {
+          clientX = e.touches[0].clientX;
+          clientY = e.touches[0].clientY;
+        } else if (e.changedTouches && e.changedTouches.length > 0) {
+          clientX = e.changedTouches[0].clientX;
+          clientY = e.changedTouches[0].clientY;
+        } else {
+          clientX = e.clientX;
+          clientY = e.clientY;
+        }
+        return {
+          x: clientX - rect.left,
+          y: clientY - rect.top
+        };
+      }
+
+      /**
+       * Handle start of drag/resize on crop canvas
+       * @param {MouseEvent|TouchEvent} e
+       */
+      function handleCropPointerDown(e) {
+        if (!state.cropImage) return;
+        const pos = getCropPointerPos(e);
+        const { x, y, w, h } = state.cropRect;
+        const handleZone = 24;
+
+        // Check bottom-right resize handle first
+        if (pos.x >= x + w - handleZone && pos.x <= x + w + 8 && pos.y >= y + h - handleZone && pos.y <= y + h + 8) {
+          state.dragMode = 'resize';
+        } else if (pos.x >= x && pos.x <= x + w && pos.y >= y && pos.y <= y + h) {
+          state.dragMode = 'move';
+        } else {
+          state.dragMode = 'new';
+          state.cropRect = { x: pos.x, y: pos.y, w: 40, h: 30 };
+        }
+
+        state.dragStart = pos;
+        state.dragInitialRect = { ...state.cropRect };
+      }
+
+      /**
+       * Handle pointer movement while dragging/resizing crop box
+       * @param {MouseEvent|TouchEvent} e
+       */
+      function handleCropPointerMove(e) {
+        if (!state.dragMode || !state.cropImage) return;
+        if (e.cancelable) e.preventDefault();
+
+        const pos = getCropPointerPos(e);
+        const dx = pos.x - state.dragStart.x;
+        const dy = pos.y - state.dragStart.y;
+        const init = state.dragInitialRect;
+        const maxW = state.cropDisplayWidth;
+        const maxH = state.cropDisplayHeight;
+        const minSize = 28;
+
+        if (state.dragMode === 'move') {
+          state.cropRect = {
+            x: Math.max(0, Math.min(init.x + dx, maxW - init.w)),
+            y: Math.max(0, Math.min(init.y + dy, maxH - init.h)),
+            w: init.w,
+            h: init.h
+          };
+        } else if (state.dragMode === 'resize') {
+          const nextW = Math.max(minSize, Math.min(init.w + dx, maxW - init.x));
+          const nextH = Math.max(minSize, Math.min(init.h + dy, maxH - init.y));
+          state.cropRect = {
+            x: init.x,
+            y: init.y,
+            w: nextW,
+            h: nextH
+          };
+        } else if (state.dragMode === 'new') {
+          const left = Math.max(0, Math.min(state.dragStart.x, pos.x));
+          const top = Math.max(0, Math.min(state.dragStart.y, pos.y));
+          const right = Math.min(maxW, Math.max(state.dragStart.x, pos.x));
+          const bottom = Math.min(maxH, Math.max(state.dragStart.y, pos.y));
+          state.cropRect = {
+            x: left,
+            y: top,
+            w: Math.max(minSize, right - left),
+            h: Math.max(minSize, bottom - top)
+          };
+        }
+
+        renderCropCanvas();
+      }
+
+      /**
+       * Finish crop box drag interaction
+       */
+      function handleCropPointerUp() {
+        state.dragMode = null;
+        state.dragInitialRect = null;
+      }
+
+      /**
+       * Extract cropped rectangle into a high-contrast image and provide manual number fallback
+       */
+      function applyRectangleCrop() {
+        const img = state.cropImage;
+        if (!img) return;
+
+        try {
+          const scaleX = img.naturalWidth / Math.max(1, state.cropDisplayWidth);
+          const scaleY = img.naturalHeight / Math.max(1, state.cropDisplayHeight);
+
+          const sx = Math.max(0, Math.round(state.cropRect.x * scaleX));
+          const sy = Math.max(0, Math.round(state.cropRect.y * scaleY));
+          const sw = Math.max(10, Math.min(img.naturalWidth - sx, Math.round(state.cropRect.w * scaleX)));
+          const sh = Math.max(10, Math.min(img.naturalHeight - sy, Math.round(state.cropRect.h * scaleY)));
+
+          // Cap exported size so localStorage remains lightweight
+          const maxOutWidth = 640;
+          const outScale = sw > maxOutWidth ? maxOutWidth / sw : 1;
+          const outW = Math.max(20, Math.round(sw * outScale));
+          const outH = Math.max(16, Math.round(sh * outScale));
+
+          const offCanvas = document.createElement('canvas');
+          offCanvas.width = outW;
+          offCanvas.height = outH;
+          const ctx = offCanvas.getContext('2d');
+          if (!ctx) return;
+
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, outW, outH);
+          ctx.drawImage(img, sx, sy, sw, sh, 0, 0, outW, outH);
+
+          const dataUrl = offCanvas.toDataURL('image/jpeg', 0.85);
+          state.croppedDataUrl = dataUrl;
+
+          els.croppedPreviewImg.src = dataUrl;
+          els.croppedResultBox.classList.remove('hidden');
+          els.cropDecodeStatus.textContent = '自動読取を行わないため、上の切り抜き画像を見ながら下の「会員番号」欄に手入力して保存してください。';
+
+          // Focus manual input if currently empty so user can type right away
+          if (!els.inputNumber.value.trim()) {
+            els.inputNumber.focus();
+          }
+
+          showToast('バーコード部分を切り抜きました');
+        } catch (err) {
+          console.error('Crop error:', err);
+          showToast('切り抜きに失敗しました。番号を手入力してください');
+        }
+      }
+
+      /**
+       * Load selected screenshot file into cropper
+       * @param {File} file
+       */
+      function handleScreenshotFile(file) {
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            state.cropImage = img;
+            els.cropWorkspace.classList.remove('hidden');
+            els.croppedResultBox.classList.add('hidden');
+            state.croppedDataUrl = '';
+
+            // Initialize a wide horizontal selection box suitable for barcodes
+            requestAnimationFrame(() => {
+              const w = Math.max(240, els.cropCanvas.parentElement?.clientWidth || 320);
+              const aspect = img.naturalHeight / Math.max(1, img.naturalWidth);
+              const h = Math.max(140, Math.min(340, Math.round(w * aspect)));
+              const rectW = Math.round(w * 0.84);
+              const rectH = Math.max(36, Math.round(h * 0.28));
+              state.cropRect = {
+                x: Math.round((w - rectW) / 2),
+                y: Math.round((h - rectH) / 2),
+                w: rectW,
+                h: rectH
+              };
+              renderCropCanvas();
+            });
+          };
+          img.onerror = () => {
+            showToast('画像を読み込めませんでした');
+          };
+          img.src = String(ev.target?.result || '');
+        };
+        reader.readAsDataURL(file);
+      }
+
+      /**
+       * Render color swatch buttons inside add/edit modal
+       */
+      function renderColorSwatches() {
+        els.colorSwatches.innerHTML = '';
+        BRAND_COLORS.forEach((swatch) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const isSelected = state.selectedColor.toLowerCase() === swatch.hex.toLowerCase();
+          btn.className = `w-full aspect-square rounded-xl flex items-center justify-center transition ${
+            isSelected ? 'ring-3 ring-offset-2 ring-slate-900 dark:ring-white scale-105' : 'opacity-85 hover:opacity-100'
+          }`;
+          btn.style.backgroundColor = swatch.hex;
+          btn.setAttribute('aria-label', swatch.name);
+          if (isSelected) {
+            btn.innerHTML = '<span class="text-white text-xs font-extrabold">✓</span>';
+          }
+          btn.addEventListener('click', () => {
+            state.selectedColor = swatch.hex;
+            renderColorSwatches();
+          });
+          els.colorSwatches.appendChild(btn);
+        });
+      }
+
+      /**
+       * Render quick preset buttons for new card creation
+       */
+      function renderPresetButtons() {
+        els.presetButtons.innerHTML = '';
+        EXTRA_PRESETS.forEach((preset) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-bold text-white shadow-2xs active:scale-95 transition';
+          btn.style.backgroundColor = preset.color;
+          btn.textContent = preset.name;
+          btn.addEventListener('click', () => {
+            els.inputName.value = preset.name;
+            els.inputNumber.value = preset.number;
+            state.selectedColor = preset.color;
+            renderColorSwatches();
+            els.formError.classList.add('hidden');
+          });
+          els.presetButtons.appendChild(btn);
+        });
+      }
+
+      /**
+       * Open modal to add a new card
+       */
+      function openAddForm() {
+        els.formModalTitle.textContent = '新しいカードを追加';
+        els.editCardId.value = '';
+        els.inputName.value = '';
+        els.inputNumber.value = '';
+        state.selectedColor = BRAND_COLORS[6].hex;
+        els.formError.classList.add('hidden');
+        els.btnDeleteCard.classList.add('hidden');
+        els.presetSuggestions.classList.remove('hidden');
+        resetCropperState();
+
+        renderColorSwatches();
+        renderPresetButtons();
+
+        els.formModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => els.inputName.focus(), 60);
+      }
+
+      /**
+       * Open modal to edit an existing card's name, number, or color
+       * @param {string} cardId
+       */
+      function openEditForm(cardId) {
+        const card = state.cards.find((c) => c.id === cardId);
+        if (!card) return;
+
+        els.formModalTitle.textContent = 'カード情報を編集';
+        els.editCardId.value = card.id;
+        els.inputName.value = card.name;
+        els.inputNumber.value = card.number;
+        state.selectedColor = card.color || BRAND_COLORS[6].hex;
+        els.formError.classList.add('hidden');
+        els.btnDeleteCard.classList.remove('hidden');
+        els.presetSuggestions.classList.add('hidden');
+        resetCropperState();
+
+        if (card.croppedImage) {
+          state.croppedDataUrl = card.croppedImage;
+          els.croppedPreviewImg.src = card.croppedImage;
+          els.croppedResultBox.classList.remove('hidden');
+          els.cropDecodeStatus.textContent = '保存済みの切り抜き画像を表示中です（番号を手入力・修正できます）。';
+        }
+
+        renderColorSwatches();
+
+        els.formModal.classList.remove('hidden');
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => els.inputNumber.focus(), 60);
+      }
+
+      /**
+       * Close add/edit form modal
+       */
+      function closeFormModal() {
+        els.formModal.classList.add('hidden');
+        if (!state.activeModalCardId) {
+          document.body.style.overflow = '';
+        }
+      }
+
+      /**
+       * Handle add/edit form submission
+       * @param {Event} e
+       */
+      function handleFormSubmit(e) {
+        e.preventDefault();
+        const name = (els.inputName.value || '').trim();
+        const number = (els.inputNumber.value || '').replace(/\s+/g, '').trim();
+        const editingId = els.editCardId.value;
+
+        if (!name) {
+          els.formError.textContent = '企業名・カード名を入力してください。';
+          els.formError.classList.remove('hidden');
+          return;
+        }
+
+        if (!number || !/^[A-Za-z0-9\-]{3,32}$/.test(number)) {
+          els.formError.textContent = '3〜32文字の番号（数字・英字・ハイフン）を入力してください。';
+          els.formError.classList.remove('hidden');
+          return;
+        }
+
+        if (editingId) {
+          const idx = state.cards.findIndex((c) => c.id === editingId);
+          if (idx !== -1) {
+            state.cards[idx] = {
+              ...state.cards[idx],
+              name,
+              number,
+              color: state.selectedColor,
+              shortLabel: getShortLabel(name),
+              croppedImage: state.croppedDataUrl || ''
+            };
+            saveCards();
+            renderCardList();
+            closeFormModal();
+            if (state.activeModalCardId === editingId) {
+              openExpandModal(editingId);
+            }
+            showToast('カード情報を更新しました');
+          }
+        } else {
+          const newCard = {
+            id: `card-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            name,
+            number,
+            color: state.selectedColor,
+            shortLabel: getShortLabel(name),
+            croppedImage: state.croppedDataUrl || ''
+          };
+          state.cards.unshift(newCard);
+          saveCards();
+          renderCardList();
+          closeFormModal();
+          showToast(`${name}を追加しました`);
+        }
+      }
+
+      /**
+       * Delete card currently being edited
+       */
+      function handleDeleteCard() {
+        const editingId = els.editCardId.value;
+        if (!editingId) return;
+        const target = state.cards.find((c) => c.id === editingId);
+        state.cards = state.cards.filter((c) => c.id !== editingId);
+        saveCards();
+        closeFormModal();
+        if (state.activeModalCardId === editingId) {
+          closeExpandModal();
+        }
+        renderCardList();
+        showToast(`${target ? target.name : 'カード'}を削除しました`);
+      }
+
+      /**
+       * Restore default 6 cards if user cleared everything
+       */
+      function restoreDefaults() {
+        state.cards = DEFAULT_CARDS.map((c) => ({ ...c }));
+        saveCards();
+        renderCardList();
+        showToast('初期カードを復元しました');
+      }
+
+      /**
+       * Redraw all visible barcodes and cropper canvas on window resize or orientation change
+       */
+      function handleResize() {
+        const listCanvases = els.cardList.querySelectorAll('canvas[data-barcode-value]');
+        const listHeight = window.innerWidth >= 640 ? 64 : 56;
+        listCanvases.forEach((canvas) => {
+          drawBarcodeToCanvas(canvas, canvas.dataset.barcodeValue || '', listHeight, canvas.dataset.barcodeImage || '');
+        });
+
+        if (state.activeModalCardId) {
+          const activeCard = state.cards.find((c) => c.id === state.activeModalCardId);
+          if (activeCard) {
+            drawBarcodeToCanvas(els.modalBarcodeCanvas, activeCard.number, window.innerWidth >= 640 ? 128 : 112, activeCard.croppedImage);
+          }
+        }
+
+        if (state.cropImage && !els.cropWorkspace.classList.contains('hidden')) {
+          renderCropCanvas();
+        }
+      }
+
+      /**
+       * Bind all DOM event listeners
+       */
+      function bindEvents() {
+        els.btnToggleReorder.addEventListener('click', () => {
+          state.reorderMode = !state.reorderMode;
+          renderCardList();
+        });
+
+        els.btnDoneReorder.addEventListener('click', () => {
+          state.reorderMode = false;
+          renderCardList();
+          showToast('並び順を保存しました');
+        });
+
+        els.btnOpenAdd.addEventListener('click', openAddForm);
+        els.btnEmptyAdd.addEventListener('click', openAddForm);
+        els.btnRestoreDefaults.addEventListener('click', restoreDefaults);
+
+        // Expand modal events
+        els.btnCloseModal.addEventListener('click', closeExpandModal);
+        els.expandModal.addEventListener('click', (e) => {
+          if (e.target === els.expandModal) closeExpandModal();
+        });
+        els.btnBrightnessBoost.addEventListener('click', toggleBrightnessBoost);
+        els.btnCopyNumber.addEventListener('click', copyActiveCardNumber);
+        els.btnPrevCard.addEventListener('click', () => stepExpandedCard(-1));
+        els.btnNextCard.addEventListener('click', () => stepExpandedCard(1));
+        els.btnEditFromModal.addEventListener('click', () => {
+          const targetId = state.activeModalCardId;
+          if (targetId) openEditForm(targetId);
+        });
+        els.btnToggleCropView.addEventListener('click', () => {
+          els.modalCropImage.classList.toggle('hidden');
+        });
+
+        // Swipe left/right on modal sheet to switch cards quickly
+        let touchStartX = 0;
+        els.expandModalSheet.addEventListener(
+          'touchstart',
+          (e) => {
+            if (e.touches && e.touches.length > 0) {
+              touchStartX = e.touches[0].clientX;
+            }
+          },
+          { passive: true }
+        );
+        els.expandModalSheet.addEventListener(
+          'touchend',
+          (e) => {
+            if (!e.changedTouches || e.changedTouches.length === 0) return;
+            const deltaX = e.changedTouches[0].clientX - touchStartX;
+            if (Math.abs(deltaX) > 65) {
+              stepExpandedCard(deltaX < 0 ? 1 : -1);
+            }
+          },
+          { passive: true }
+        );
+
+        // Form modal & Screenshot cropper events
+        els.btnCloseForm.addEventListener('click', closeFormModal);
+        els.btnCancelForm.addEventListener('click', closeFormModal);
+        els.formModal.addEventListener('click', (e) => {
+          if (e.target === els.formModal) closeFormModal();
+        });
+        els.cardForm.addEventListener('submit', handleFormSubmit);
+        els.btnDeleteCard.addEventListener('click', handleDeleteCard);
+
+        els.inputScreenshot.addEventListener('change', (e) => {
+          const file = e.target?.files?.[0];
+          if (file) handleScreenshotFile(file);
+        });
+        els.btnApplyCrop.addEventListener('click', applyRectangleCrop);
+        els.btnClearCrop.addEventListener('click', resetCropperState);
+
+        els.cropCanvas.addEventListener('mousedown', handleCropPointerDown);
+        window.addEventListener('mousemove', handleCropPointerMove);
+        window.addEventListener('mouseup', handleCropPointerUp);
+
+        els.cropCanvas.addEventListener('touchstart', handleCropPointerDown, { passive: true });
+        window.addEventListener('touchmove', handleCropPointerMove, { passive: false });
+        window.addEventListener('touchend', handleCropPointerUp, { passive: true });
+
+        // Escape key support
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') {
+            if (!els.formModal.classList.contains('hidden')) {
+              closeFormModal();
+            } else if (!els.expandModal.classList.contains('hidden')) {
+              closeExpandModal();
+            }
+          }
+        });
+
+        window.addEventListener('resize', handleResize);
+      }
+
+      // Initialize app on load
+      loadCards();
+      bindEvents();
+      renderCardList();
+
+      // PWA shell cache (the app can reopen offline after its first successful load).
+      if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+        window.addEventListener('load', () => navigator.serviceWorker.register('./service-worker.js').catch(console.warn));
+      }
+    })();
+  </script>
+</body>
+</html>
